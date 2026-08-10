@@ -138,7 +138,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          lfs: true
 
       - name: Push to Hugging Face Spaces
         env:
@@ -148,4 +147,15 @@ jobs:
           git config --global user.email "ci@wanderwise"
           git config --global user.name "WanderWise CI"
           git remote add hf https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE}
-          git push hf HEAD:main --force
+
+          # The Space only needs enough to build the Dockerfile (pyproject.toml,
+          # uv.lock, README.md, backend/, frontend/ — see Dockerfile). docs/
+          # isn't part of that build context, and HF's Space repo enforces Git
+          # LFS for binaries pushed as plain blobs (docs/architecture.png was
+          # getting rejected). Stripping docs/ from the push is simpler than
+          # adopting LFS for one image the Space never uses — this repo's own
+          # GitHub history is untouched; only what reaches the hf remote changes.
+          git checkout -B hf-deploy
+          git rm -r --cached docs > /dev/null
+          git commit -m "deploy: exclude docs/ (not needed for the Space build)" --quiet
+          git push hf hf-deploy:main --force
