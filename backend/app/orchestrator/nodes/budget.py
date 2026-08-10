@@ -39,6 +39,13 @@ class BudgetBreakdown(BaseModel):
 def _fetch_rate(from_currency: str, to_currency: str) -> float:
     if from_currency == to_currency:
         return 1.0
+    from backend.app.config import settings
+
+    if settings.DEMO_MODE and not settings.DEMO_RECORD:
+        # Frankfurter has no sandbox — demo mode skips FX entirely rather
+        # than caching a live rate that would look stale the day after
+        # capture. Already frankfurter's own failure mode (see except below).
+        return 1.0
     try:
         resp = httpx.get(
             _FRANKFURTER_URL,

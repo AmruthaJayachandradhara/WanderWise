@@ -278,7 +278,17 @@ def cache_lookup_node(state) -> dict:
     On a hit: sets cache_hit=True and summary=cached_response.
     route_cache then short-circuits to output_guardrail, skipping all agents.
     On a miss: sets cache_hit=False and continues to the router.
+
+    Disabled in demo mode (Phase 6): a cache hit would short-circuit the
+    graph and rob the demo of its node-by-node progress trail, which is the
+    whole point of the walkthrough.
     """
+    from backend.app.config import settings
+
+    if settings.DEMO_MODE and not settings.DEMO_RECORD:
+        logger.info("cache_lookup: skipped (demo mode)")
+        return {"cache_hit": False}
+
     query = state.get("query", "")
     cached = semantic_get(query)
     if cached:

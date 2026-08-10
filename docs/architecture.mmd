@@ -1,0 +1,41 @@
+%%{init: {"flowchart": {"htmlLabels": true, "curve": "basis"}}}%%
+flowchart TB
+    FE["React frontend<br/>chat + itinerary UI"] -- "REST / SSE" --> API["FastAPI<br/>/api/chat · /api/chat/resume"]
+    API --> IG
+
+    subgraph ORCH["LangGraph orchestrator — plan · act · observe · reflect"]
+        direction TB
+        IG["input guardrails<br/>+ cache lookup"] --> ROUTE["router → decompose → plan"]
+        ROUTE --> TS[travel_search]
+        ROUTE --> WEA[weather]
+        ROUTE --> RAG[rag]
+        ROUTE --> ACT[activities]
+        TS --> BUDGET[budget → action]
+        WEA --> BUDGET
+        RAG --> BUDGET
+        ACT --> BUDGET
+        BUDGET -- "pending actions" --> GATE{{"confirmation_gate<br/>interrupt() — human in the loop"}}
+        GATE -- approved --> BOOK[booking_execution]
+        GATE -- declined --> ASSEMBLE[assemble]
+        BOOK --> ASSEMBLE
+        BUDGET -- "nothing pending" --> ASSEMBLE
+        ASSEMBLE --> OG["output guardrails<br/>⟷ self-reflection (≤2)"]
+    end
+
+    OG --> API
+
+    TS -. search .-> DUFFEL[("Duffel API<br/>flights + Stays")]
+    WEA -. forecast .-> METEO[("Open-Meteo")]
+    RAG -. "hybrid retrieval" .-> QDRANT[("Qdrant + BM25<br/>visa · advisories · guides")]
+    ACT -. search .-> PLACES[("OSM Overpass ·<br/>Ticketmaster")]
+    BOOK == "BookingProvider seam" ==> DUFFEL
+    BOOK == "BookingProvider seam" ==> RES[("Reservation service<br/>sandbox / mock")]
+    BUDGET -. draft .-> CAL[("Calendar .ics ·<br/>email draft")]
+    QDRANT --- INGEST["Ingestion +<br/>staleness re-ingestion"]
+
+    CROSS["Cross-cutting: 2-tier LLM routing (Flash-Lite | Flash) · session + long-term memory + semantic cache · always-on LangSmith tracing · CI-gated eval suite"]
+    ORCH -.- CROSS
+
+    style RAG fill:#e7f2ee,stroke:#1f6f5c,color:#1b1b18
+    style GATE fill:#fdf1de,stroke:#92500a,color:#1b1b18
+    style CROSS fill:none,stroke:#9a9890,stroke-dasharray: 3 3,color:#6b6a63

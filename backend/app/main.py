@@ -66,6 +66,34 @@ class ResumeRequest(BaseModel):
     approved: bool
 
 
+def _citations(rag_results: list[dict] | None) -> list[dict]:
+    """Project retrieved chunks into a compact, frontend-shaped citation list.
+
+    Chunk `text` can be large and isn't meant for direct display, so this
+    keeps only what Citations.jsx needs, deduped by source_url (a query can
+    retrieve multiple overlapping chunks from the same source).
+    """
+    if not rag_results:
+        return []
+    seen: set[str] = set()
+    out: list[dict] = []
+    for chunk in rag_results:
+        source_url = chunk.get("source_url", "")
+        if source_url in seen:
+            continue
+        seen.add(source_url)
+        out.append({
+            "subject": chunk.get("subject"),
+            "source_url": source_url,
+            "last_verified": chunk.get("last_verified"),
+            "advisory_level": chunk.get("advisory_level"),
+            "collection": chunk.get("collection"),
+            "score": chunk.get("score"),
+            "snippet": (chunk.get("text") or "")[:200],
+        })
+    return out
+
+
 async def _stream_graph(graph_input, thread_id: str) -> AsyncGenerator[dict, None]:
     """Stream one graph run (fresh or resumed) as SSE events.
 
@@ -106,19 +134,33 @@ async def _stream_graph(graph_input, thread_id: str) -> AsyncGenerator[dict, Non
             "router_tier": accumulated.get("router_tier", ""),
             "assemble_tier": accumulated.get("assemble_tier", ""),
             "degraded": accumulated.get("degraded", False),
+            "weather": accumulated.get("weather"),
             "flights": accumulated.get("flights"),
             "flights_degraded": accumulated.get("flights_degraded", False),
             "hotels": accumulated.get("hotels"),
             "hotels_degraded": accumulated.get("hotels_degraded", False),
             "visa_answer": accumulated.get("visa_answer"),
+            "citations": _citations(accumulated.get("rag_results")),
             "rag_degraded": accumulated.get("rag_degraded", False),
+            "rag_stale": accumulated.get("rag_stale", False),
             "budget_breakdown": accumulated.get("budget_breakdown"),
             "selected_flight": accumulated.get("selected_flight"),
             "selected_hotel": accumulated.get("selected_hotel"),
+            "selected_restaurant": accumulated.get("selected_restaurant"),
+            "restaurants": accumulated.get("restaurants"),
+            "events": accumulated.get("events"),
+            "activities_degraded": accumulated.get("activities_degraded", False),
+            "sub_queries": accumulated.get("sub_queries"),
+            "degraded_flags": accumulated.get("degraded_flags", []),
+            "output_verdict": accumulated.get("output_verdict"),
+            "cache_hit": accumulated.get("cache_hit", False),
+            "cache_source": accumulated.get("cache_source"),
+            "reflection_attempts": accumulated.get("reflection_attempts", 0),
             "confirmations": accumulated.get("confirmations"),
             "calendar_ics": accumulated.get("calendar_ics"),
             "email_draft": accumulated.get("email_draft"),
             "email_status": accumulated.get("email_status", "none"),
+            "demo_mode": settings.DEMO_MODE,
         }),
     }
 

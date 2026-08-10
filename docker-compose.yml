@@ -7,7 +7,8 @@ services:
       - .env
     environment:
       - FRONTEND_DIST_DIR=frontend/dist
-    # Qdrant and Redis are added in Phase 2/3
+    # Qdrant and Redis are hosted free tiers (Qdrant Cloud, Upstash) — no
+    # containers here; QDRANT_URL / UPSTASH_REDIS_URL come from .env.
 
   # Mock reservation service as its own deployable (Phase 4). Optional:
   # by default the backend calls it in-process; point the backend at this

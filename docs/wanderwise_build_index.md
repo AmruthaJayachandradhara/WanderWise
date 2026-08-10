@@ -4,10 +4,10 @@
 | | |
 |---|---|
 | **Project** | WanderWise — AI Travel Planning Agent (production-shaped agentic system; AI Engineer / FDE portfolio artifact) |
-| **Source of truth** | `design-doc.md` (the full v4 engineering design doc) — this index sequences it into buildable phases |
+| **Source of truth** | `wanderwise_entire_project_plan.md` (the full v5 engineering design doc) — this index sequences it into buildable phases |
 | **Phases** | 0 → 6 (Phase 0 is setup-only; Phases 1–6 each ship something demoable) |
 | **Total timeline** | ~5 weeks (Phase 0 ≈ ½ day up front) |
-| **How to use** | Read this page to orient; open the matching `phaseN.md` to build. Build phases in order — each slots into the proven frame of the one before |
+| **How to use** | Read this page to orient; open the matching `wanderwise_phaseN.md` to build. Build phases in order — each slots into the proven frame of the one before |
 
 ---
 
@@ -15,13 +15,13 @@
 
 | Phase | Doc | Focus | Exit milestone |
 |---|---|---|---|
-| **0** | `phase0.md` | Decisions, accounts, dev env (no code) | All decisions locked, keys provisioned + smoke-tested, repo + toolchain ready |
-| **1** | `phase1.md` | Foundation & skeleton | Traced weather query on a live URL; trace shows the model tier; CI eval-gate live |
-| **2** | `phase2.md` | Core data agents + router (Travel Search → RAG) | Japan query → budget-aware itinerary with flights, hotels, weather, cited visa; routing in traces |
-| **3** | `phase3.md` | Guardrails, reliability & advanced memory | Red-team blocked; induced hallucination caught + corrected; preference recalled across sessions; cache hit cuts latency |
-| **4** | `phase4.md` | Booking, actions & advanced RAG | Full multi-passport demo: real flight booking + restaurant reservation (confirmation IDs) + calendar + drafted email; staleness re-ingest |
-| **5** | `phase5.md` | Eval depth, dashboards & CI/CD | Live dashboards + passing eval gate; a deliberate regression turns the gate red and blocks deploy |
-| **6** | `phase6.md` | Frontend polish, demo hardening & docs | Recruiter-ready: live URL + README + backup video; walkable diagram → code → trace → dashboard |
+| **0** | `wanderwise_phase0.md` | Decisions, accounts, dev env (no code) | All decisions locked, keys provisioned + smoke-tested, repo + toolchain ready |
+| **1** | `wanderwise_phase1.md` | Foundation & skeleton | Traced weather query on a live URL; trace shows the model tier; CI eval-gate live |
+| **2** | `wanderwise_phase2.md` | Core data agents + router (Travel Search → RAG) | Japan query → budget-aware itinerary with flights, hotels, weather, cited visa; routing in traces |
+| **3** | `wanderwise_phase3.md` | Guardrails, reliability & advanced memory | Red-team blocked; induced hallucination caught + corrected; preference recalled across sessions; cache hit cuts latency |
+| **4** | `wanderwise_phase4.md` | Booking, actions & advanced RAG | Full multi-passport demo: real flight booking + restaurant reservation (confirmation IDs) + calendar + drafted email; staleness re-ingest |
+| **5** | `wanderwise_phase5.md` | Eval depth, dashboards & CI/CD | Live dashboards + passing eval gate; a deliberate regression turns the gate red and blocks deploy |
+| **6** | `wanderwise_phase6.md` | Frontend polish, demo hardening & docs | Recruiter-ready: live URL + README + backup video; walkable diagram → code → trace → dashboard |
 
 ---
 
@@ -109,16 +109,20 @@ A few decisions hold the whole plan together — worth keeping in mind regardles
 
 ```
 docs/
-├── design-doc.md        ← full engineering design doc (the "what" and "why")
-├── decision-log.md      ← your locked choices (Phase 0) — config source of truth
-├── build-index.md       ← this file (the "in what order")
-├── phase0.md            ← decisions, accounts, dev env
-├── phase1.md            ← foundation & skeleton
-├── phase2.md            ← core data agents + router
-├── phase3.md            ← guardrails, reliability & advanced memory
-├── phase4.md            ← booking, actions & advanced RAG
-├── phase5.md            ← eval depth, dashboards & CI/CD
-└── phase6.md            ← frontend polish, demo hardening & docs
+├── wanderwise_entire_project_plan.md  ← full engineering design doc (the "what" and "why")
+├── decision-log.md                    ← your locked choices (Phase 0) — config source of truth
+├── wanderwise_build_index.md          ← this file (the "in what order")
+├── wanderwise_phase0.md               ← decisions, accounts, dev env
+├── wanderwise_phase1.md               ← foundation & skeleton
+├── wanderwise_phase2.md               ← core data agents + router
+├── wanderwise_phase3.md               ← guardrails, reliability & advanced memory
+├── wanderwise_phase4.md               ← booking, actions & advanced RAG
+├── wanderwise_phase5.md               ← eval depth, dashboards & CI/CD
+├── wanderwise_phase6.md               ← frontend polish, demo hardening & docs
+├── implementation-state.md            ← current build state, per-phase exit summaries
+├── architecture.mmd / architecture.png ← rendered system diagram
+├── demo-script.md                     ← the recruiter walkthrough script
+└── interview-prep.md                  ← narratives mapped to JD asks
 ```
 
 **Start here:** Phase 0 → lock the decision log → build Phases 1–6 in order. Each phase doc opens with its own complete repo tree, a build-order table, step-by-step instructions, an exit checklist, and a hand-off to the next.

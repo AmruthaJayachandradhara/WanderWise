@@ -1,0 +1,65 @@
+{
+  "_readme": "Static seed for FixtureBookingProvider (demo mode). The 'flight' entry mirrors a real recorded Duffel sandbox order — see duffel_booking_sandbox.json for the full search->check->reserve->confirm->cancel lifecycle this was pulled from. 'hotel' and 'restaurant' are hand-authored placeholders, plausible in shape but not from a live call — they're overridden automatically the first time scripts/capture_demo_fixture.py runs with DEMO_RECORD=true (see backend/app/demo/provider_wrap.py), which records into the cassette's 'booking' namespace and takes priority over this file.",
+  "flight": {
+    "reservation": {
+      "reservation_id": "ord_0000B8IhUkq9lOVCaWNOHw",
+      "offer_id": "off_0000B8IhUUrBVxexZ6LQV0",
+      "booking_type": "flight",
+      "status": "confirmed",
+      "provider": "duffel",
+      "details": {
+        "booking_reference": "CAZXJS",
+        "amount": "224.92",
+        "currency": "USD"
+      }
+    },
+    "confirmation": {
+      "confirmation_id": "CAZXJS",
+      "reservation_id": "ord_0000B8IhUkq9lOVCaWNOHw",
+      "status": "confirmed",
+      "provider": "duffel"
+    }
+  },
+  "hotel": {
+    "reservation": {
+      "reservation_id": "acc_demo_shibuya_stay",
+      "offer_id": "ars_demo_shibuya_stay",
+      "booking_type": "hotel",
+      "status": "confirmed",
+      "provider": "duffel",
+      "details": {
+        "booking_reference": "HTL8271",
+        "check_in": "2026-08-15",
+        "check_out": "2026-08-19"
+      }
+    },
+    "confirmation": {
+      "confirmation_id": "HTL8271",
+      "reservation_id": "acc_demo_shibuya_stay",
+      "status": "confirmed",
+      "provider": "duffel"
+    }
+  },
+  "restaurant": {
+    "reservation": {
+      "reservation_id": "res_demo_shibuya_izakaya",
+      "offer_id": "venue_shibuya_izakaya_042",
+      "booking_type": "restaurant",
+      "status": "confirmed",
+      "provider": "mock",
+      "details": {
+        "venue_id": "venue_shibuya_izakaya_042",
+        "venue_name": "Shibuya Izakaya Yui",
+        "slot": "2026-08-16T19:00",
+        "party_size": 2,
+        "status": "confirmed"
+      }
+    },
+    "confirmation": {
+      "confirmation_id": "RSV-DEMO-4471",
+      "reservation_id": "res_demo_shibuya_izakaya",
+      "status": "confirmed",
+      "provider": "mock"
+    }
+  }
+}

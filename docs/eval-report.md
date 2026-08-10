@@ -2,6 +2,15 @@
 
 Generated: 2026-07-27T02:23:31.145335+00:00 — commit `83f3209`
 
+> **Stale — pending regeneration.** This snapshot predates commits
+> `d202447` (Phase 5 eval depth) and `92cc46d` ("fix(eval): resolve
+> retrieval_hit5 CI failure — corpus check, retry-delay, JP-focused
+> dataset"), which targeted exactly the Retrieval Hit@5 failure shown
+> below. Regenerate with live credentials before trusting this table:
+> `uv run python backend/tests/eval/run_eval.py --suite all --json-out artifacts/graph.json && uv run python backend/tests/eval/report.py`
+> (see `.github/workflows/eval-nightly.yml` for the exact invocation that
+> normally keeps this file current).
+
 ## Methodology
 
 WanderWise's eval suite splits into two tiers, on purpose:

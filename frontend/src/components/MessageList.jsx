@@ -1,77 +1,80 @@
-function ConfirmationGate({ interrupt, onRespond }) {
-  const { pendingActions, emailDraft } = interrupt;
+import { ActionDraft } from "./ActionDraft";
+import { BudgetBar } from "./BudgetBar";
+import { Citations } from "./Citations";
+import { DegradedNotice } from "./DegradedNotice";
+import { ItineraryCard } from "./ItineraryCard";
+import { ProgressTrail } from "./ProgressTrail";
+import { ReservationCard } from "./ReservationCard";
+import { Badge } from "./ui/Badge";
+
+function MessageBubble({ message, onRespondToConfirmation }) {
+  const { role, text, progress, interrupt, meta, error } = message;
+  const isUser = role === "user";
+  const isStreamingText = progress && progress.length > 0;
+
   return (
-    <div className="confirmation-gate">
-      <p className="confirmation-gate-title">⏸ Confirmation needed before booking</p>
-      {pendingActions.length > 0 && (
-        <ul className="pending-actions">
-          {pendingActions.map((action, i) => (
-            <li key={i}>{action.description || action.action_type}</li>
-          ))}
-        </ul>
+    <div
+      className={`flex max-w-[42rem] flex-col gap-2 rounded-card border px-4 py-3 ${
+        isUser ? "self-end border-accent/30 bg-accent-soft" : "self-start border-border bg-surface"
+      }`}
+    >
+      <span className="text-xs font-medium uppercase tracking-wide text-ink-faint">
+        {isUser ? "You" : "WanderWise"}
+      </span>
+
+      {isStreamingText && <ProgressTrail nodes={progress} />}
+
+      {!isStreamingText && text && !error && (
+        <p className="whitespace-pre-wrap text-sm text-ink">{text}</p>
       )}
-      {emailDraft && (
-        <div className="email-draft">
-          <p className="email-draft-subject">✉ {emailDraft.subject}</p>
-          <p className="email-draft-body">{emailDraft.body}</p>
+
+      {error && <DegradedNotice>{text}</DegradedNotice>}
+
+      {interrupt && (
+        <ActionDraft
+          pendingActions={interrupt.pendingActions}
+          emailDraft={interrupt.emailDraft}
+          onRespond={onRespondToConfirmation}
+        />
+      )}
+
+      {meta && (
+        <div className="flex flex-col gap-2">
+          <ReservationCard confirmations={meta.confirmations} calendarIcs={meta.calendarIcs} />
+          <Citations visaAnswer={meta.visaAnswer} citations={meta.citations} ragStale={meta.ragStale} />
+          <ItineraryCard
+            weather={meta.weather}
+            selectedFlight={meta.selectedFlight}
+            selectedHotel={meta.selectedHotel}
+            selectedRestaurant={meta.selectedRestaurant}
+            events={meta.events}
+          />
+          <BudgetBar budget={meta.budgetBreakdown} />
+
+          {meta.degradedFlags?.length > 0 && (
+            <DegradedNotice>
+              Some data was unavailable and this answer used a fallback: {meta.degradedFlags.join(", ")}.
+            </DegradedNotice>
+          )}
+
+          <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs text-ink-faint">
+            {meta.location && <span>📍 {meta.location}</span>}
+            {meta.routerTier && <Badge>router: {meta.routerTier}</Badge>}
+            {meta.assembleTier && <Badge>assemble: {meta.assembleTier}</Badge>}
+            {meta.demoMode && <Badge variant="accent">demo mode — replayed, not live</Badge>}
+            {meta.degraded && <Badge variant="warn">degraded</Badge>}
+          </div>
         </div>
       )}
-      <div className="confirmation-gate-actions">
-        <button className="approve-btn" onClick={() => onRespond(true)}>Approve</button>
-        <button className="decline-btn" onClick={() => onRespond(false)}>Decline</button>
-      </div>
-    </div>
-  );
-}
-
-function ReservationsAndActions({ meta }) {
-  const { confirmations, calendarIcs, emailStatus } = meta;
-  const hasConfirmations = confirmations && confirmations.length > 0;
-  if (!hasConfirmations && !calendarIcs && (!emailStatus || emailStatus === "none")) {
-    return null;
-  }
-  return (
-    <div className="reservations">
-      {hasConfirmations && (
-        <ul className="confirmations-list">
-          {confirmations.map((c, i) => (
-            <li key={i}>
-              ✅ {c.booking_type}: {c.description} — <code>{c.confirmation_id}</code>
-            </li>
-          ))}
-        </ul>
-      )}
-      {calendarIcs && <p className="action-note">📅 Calendar hold created</p>}
-      {emailStatus === "approved" && <p className="action-note">✉ Itinerary email approved</p>}
-      {emailStatus === "discarded" && <p className="action-note">✉ Itinerary email discarded</p>}
     </div>
   );
 }
 
 export function MessageList({ messages, onRespondToConfirmation }) {
   return (
-    <div className="message-list">
+    <div className="flex flex-col gap-4">
       {messages.map((msg, i) => (
-        <div key={i} className={`message message-${msg.role}`}>
-          <span className="message-role">{msg.role === "user" ? "You" : "WanderWise"}</span>
-          <p className="message-text">{msg.text}</p>
-
-          {msg.interrupt && (
-            <ConfirmationGate interrupt={msg.interrupt} onRespond={onRespondToConfirmation} />
-          )}
-
-          {msg.meta && <ReservationsAndActions meta={msg.meta} />}
-
-          {/* Debug: show which tiers ran — makes routing visible in the demo */}
-          {msg.meta && (
-            <div className="message-meta">
-              <span>📍 {msg.meta.location}</span>
-              <span> · router: {msg.meta.routerTier}</span>
-              <span> · assemble: {msg.meta.assembleTier}</span>
-              {msg.meta.degraded && <span className="degraded"> · ⚠ degraded</span>}
-            </div>
-          )}
-        </div>
+        <MessageBubble key={i} message={msg} onRespondToConfirmation={onRespondToConfirmation} />
       ))}
     </div>
   );

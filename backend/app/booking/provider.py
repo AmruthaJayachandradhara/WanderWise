@@ -115,19 +115,30 @@ class BookingProvider(Protocol):
 _PROVIDER_MODULES = {
     "duffel": "backend.app.booking.duffel_provider",
     "mock": "backend.app.booking.mock_provider",
+    "fixture": "backend.app.booking.fixture_provider",
 }
 
 _instances: dict[str, BookingProvider] = {}
 
 
 def get_provider(booking_type: str) -> BookingProvider:
-    """Resolve a booking type to its configured backend (lazy singleton)."""
-    provider_name = settings.BOOKING_PROVIDER_MAP.get(booking_type)
-    if provider_name is None:
-        raise ValueError(
-            f"No booking provider configured for booking type {booking_type!r} "
-            f"(known types: {sorted(settings.BOOKING_PROVIDER_MAP)})"
-        )
+    """Resolve a booking type to its configured backend (lazy singleton).
+
+    Demo mode (Phase 6): DEMO_MODE routes every booking type to the fixture
+    provider regardless of BOOKING_PROVIDER_MAP — zero network, deterministic
+    confirmation IDs. DEMO_RECORD keeps the real provider but wraps it in
+    RecordingProvider so a capture run persists real reserve()/confirm()
+    results for the fixture provider to replay later.
+    """
+    if settings.DEMO_MODE and not settings.DEMO_RECORD:
+        provider_name = "fixture"
+    else:
+        provider_name = settings.BOOKING_PROVIDER_MAP.get(booking_type)
+        if provider_name is None:
+            raise ValueError(
+                f"No booking provider configured for booking type {booking_type!r} "
+                f"(known types: {sorted(settings.BOOKING_PROVIDER_MAP)})"
+            )
     module_path = _PROVIDER_MODULES.get(provider_name)
     if module_path is None:
         raise ValueError(
@@ -136,6 +147,10 @@ def get_provider(booking_type: str) -> BookingProvider:
         )
     if provider_name not in _instances:
         module = importlib.import_module(module_path)
-        _instances[provider_name] = module.get_provider()
+        instance = module.get_provider()
+        if settings.DEMO_RECORD and provider_name != "fixture":
+            from backend.app.demo.provider_wrap import RecordingProvider
+            instance = RecordingProvider(instance)
+        _instances[provider_name] = instance
         logger.info("Booking provider %r initialised for type %r", provider_name, booking_type)
     return _instances[provider_name]

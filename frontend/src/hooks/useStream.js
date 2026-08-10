@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { streamChat, resumeChat } from "../api/chat";
 
 /**
@@ -7,18 +7,24 @@ import { streamChat, resumeChat } from "../api/chat";
  * on high-risk actions (booking, sending the drafted email) before it
  * completes with the final itinerary.
  *
+ * The thread_id is carried across turns (threadIdRef) so a query continues
+ * the same LangGraph checkpoint — session memory (Phase 3) only engages
+ * when turns share a thread, and every prior turn started a fresh one.
+ *
  * Returns:
- *   messages            — array of { role, text, meta?, interrupt? } objects
- *   status              — "idle" | "streaming" | "awaiting_confirmation" | "done" | "error"
- *   sendQuery           — function to start a new query
+ *   messages              — array of { role, text, meta?, interrupt?, error? } objects
+ *   status                — "idle" | "streaming" | "awaiting_confirmation" | "done" | "error"
+ *   sendQuery              — function to start a new query
  *   respondToConfirmation — function(approved: bool) to resume a paused run
+ *   cancel                 — aborts the in-flight stream, if any
  */
 export function useStream() {
   const [messages, setMessages] = useState([]);
   const [status, setStatus] = useState("idle");
+  const threadIdRef = useRef(null);
+  const abortRef = useRef(null);
 
-  const appendMessage = (msg) =>
-    setMessages((prev) => [...prev, msg]);
+  const appendMessage = (msg) => setMessages((prev) => [...prev, msg]);
 
   const updateLast = (patch) =>
     setMessages((prev) => {
@@ -35,13 +41,13 @@ export function useStream() {
           const updated = [...prev];
           const last = { ...updated[updated.length - 1] };
           last.progress = [...(last.progress || []), data.node];
-          last.text = `Processing: ${last.progress.join(" → ")}…`;
           updated[updated.length - 1] = last;
           return updated;
         });
       } else if (event === "interrupt") {
+        threadIdRef.current = data.thread_id;
         updateLast({
-          text: "Review the actions below before I proceed.",
+          text: "",
           progress: undefined,
           interrupt: {
             threadId: data.thread_id,
@@ -52,6 +58,7 @@ export function useStream() {
         setStatus("awaiting_confirmation");
         return;
       } else if (event === "done") {
+        threadIdRef.current = data.thread_id;
         updateLast({
           text: data.summary || "(no summary)",
           progress: undefined,
@@ -61,10 +68,21 @@ export function useStream() {
             routerTier: data.router_tier,
             assembleTier: data.assemble_tier,
             degraded: data.degraded,
+            degradedFlags: data.degraded_flags || [],
+            weather: data.weather,
+            selectedFlight: data.selected_flight,
+            selectedHotel: data.selected_hotel,
+            selectedRestaurant: data.selected_restaurant,
+            events: data.events,
+            budgetBreakdown: data.budget_breakdown,
+            visaAnswer: data.visa_answer,
+            citations: data.citations || [],
+            ragStale: data.rag_stale,
             confirmations: data.confirmations || [],
             calendarIcs: data.calendar_ics,
             emailDraft: data.email_draft,
             emailStatus: data.email_status,
+            demoMode: data.demo_mode,
           },
         });
         setStatus("done");
@@ -72,41 +90,60 @@ export function useStream() {
     }
   }, []);
 
-  const sendQuery = useCallback(async (query) => {
-    if (!query.trim()) return;
+  const sendQuery = useCallback(
+    async (query) => {
+      if (!query.trim()) return;
 
-    appendMessage({ role: "user", text: query });
-    setStatus("streaming");
+      appendMessage({ role: "user", text: query });
+      setStatus("streaming");
+      appendMessage({ role: "assistant", text: "", progress: [] });
 
-    // Placeholder assistant message updated as progress arrives
-    appendMessage({ role: "assistant", text: "", progress: [] });
+      const controller = new AbortController();
+      abortRef.current = controller;
 
-    try {
-      await consumeStream(streamChat(query));
-    } catch (err) {
-      updateLast({ text: `Error: ${err.message}`, error: true });
-      setStatus("error");
-    }
-  }, [consumeStream]);
+      try {
+        await consumeStream(streamChat(query, null, threadIdRef.current, controller.signal));
+      } catch (err) {
+        if (err.name === "AbortError") return;
+        updateLast({ text: `Something went wrong: ${err.message}`, error: true });
+        setStatus("error");
+      }
+    },
+    [consumeStream]
+  );
 
-  const respondToConfirmation = useCallback(async (approved) => {
-    const last = messages[messages.length - 1];
-    const threadId = last?.interrupt?.threadId;
-    if (!threadId) return;
+  const respondToConfirmation = useCallback(
+    async (approved) => {
+      const last = messages[messages.length - 1];
+      const threadId = last?.interrupt?.threadId || threadIdRef.current;
+      if (!threadId) return;
 
-    updateLast({
-      interrupt: undefined,
-      text: approved ? "Booking approved — finalising your itinerary…" : "Declined — wrapping up without booking…",
-    });
-    setStatus("streaming");
+      updateLast({
+        interrupt: undefined,
+        progress: [],
+        text: approved
+          ? "Booking approved — finalising your itinerary…"
+          : "Declined — wrapping up without booking…",
+      });
+      setStatus("streaming");
 
-    try {
-      await consumeStream(resumeChat(threadId, approved));
-    } catch (err) {
-      updateLast({ text: `Error: ${err.message}`, error: true });
-      setStatus("error");
-    }
-  }, [messages, consumeStream]);
+      const controller = new AbortController();
+      abortRef.current = controller;
 
-  return { messages, status, sendQuery, respondToConfirmation };
+      try {
+        await consumeStream(resumeChat(threadId, approved, controller.signal));
+      } catch (err) {
+        if (err.name === "AbortError") return;
+        updateLast({ text: `Something went wrong: ${err.message}`, error: true });
+        setStatus("error");
+      }
+    },
+    [messages, consumeStream]
+  );
+
+  const cancel = useCallback(() => {
+    abortRef.current?.abort();
+  }, []);
+
+  return { messages, status, sendQuery, respondToConfirmation, cancel };
 }

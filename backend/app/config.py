@@ -53,6 +53,20 @@ class Settings(BaseSettings):
     # --- Feature Flags ---
     HOTELS_BOOKING_ENABLED: bool = True
 
+    # --- Demo mode (Phase 6) ---
+    # Demo insurance: replay the headline narrative from a recorded cassette
+    # so a rate limit, cold start, or flaky sandbox can never kill a live
+    # walkthrough. The graph still runs for real — every node executes, the
+    # confirmation gate still interrupts, LangSmith still traces. Only the
+    # five external seams (tools, LLM, retriever, booking, FX) read from the
+    # cassette instead of the network. See backend/app/demo/.
+    DEMO_MODE: bool = False    # replay from the cassette; zero network egress
+    DEMO_RECORD: bool = False  # capture live responses into the cassette (one-off)
+    DEMO_CASSETTE_PATH: str = "data/fixtures/cassettes/narrative_japan_two_passports.json"
+    # Replay is instant, which looks fake and hides the progress trail the
+    # multi-agent story depends on. Pace each seam hit to human speed.
+    DEMO_PROGRESS_DELAY_S: float = 0.35
+
     # --- LLM Provider Endpoints (OpenAI-compatible) ---
     GEMINI_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
     GROQ_BASE_URL: str = "https://api.groq.com/openai/v1"

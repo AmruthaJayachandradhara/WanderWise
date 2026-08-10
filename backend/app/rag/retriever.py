@@ -14,7 +14,7 @@ error) degrades to an empty list so the RAG agent can carry on.
 """
 
 import logging
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from qdrant_client import QdrantClient
@@ -110,10 +110,51 @@ def _retrieve(query: str, country_iso: str, passport_nationality: str) -> list[R
     return ranked[:_TOP_K]
 
 
-def retrieve(query: str, country_iso: str, passport_nationality: str) -> list[RetrievedChunk]:
-    """Public entry point — never raises; returns [] on any failure."""
+def _retrieve_live(query: str, country_iso: str, passport_nationality: str) -> list[RetrievedChunk]:
     try:
         return _retrieve(query, country_iso, passport_nationality)
     except Exception as exc:
         logger.warning("retrieve: degraded — %s", exc)
         return []
+
+
+def _cassette_keys(query: str, country_iso: str, passport_nationality: str) -> tuple[str, str]:
+    from backend.app.demo.cassette import make_key
+
+    key = make_key({
+        "query": query, "country_iso": country_iso, "passport": passport_nationality,
+    })
+    fallback_key = make_key({"country_iso": country_iso, "passport": passport_nationality})
+    return key, fallback_key
+
+
+def _retrieve_cassette(query: str, country_iso: str, passport_nationality: str) -> list[RetrievedChunk]:
+    from backend.app.demo.replay import replay
+
+    key, fallback_key = _cassette_keys(query, country_iso, passport_nationality)
+    raw = replay("rag_retrieve", key, fallback_key)
+    if raw is None:
+        return []
+    return [RetrievedChunk(**c) for c in raw]
+
+
+def retrieve(query: str, country_iso: str, passport_nationality: str) -> list[RetrievedChunk]:
+    """Public entry point — never raises; returns [] on any failure.
+
+    In demo mode (Phase 6), replays from the recorded cassette instead of
+    querying Qdrant — see backend/app/demo/.
+    """
+    from backend.app.config import settings
+
+    if settings.DEMO_MODE and not settings.DEMO_RECORD:
+        return _retrieve_cassette(query, country_iso, passport_nationality)
+
+    chunks = _retrieve_live(query, country_iso, passport_nationality)
+
+    if settings.DEMO_RECORD:
+        from backend.app.demo.record import record
+
+        key, _ = _cassette_keys(query, country_iso, passport_nationality)
+        record("rag_retrieve", key, [asdict(c) for c in chunks])
+
+    return chunks

@@ -67,16 +67,74 @@ class LLMClient:
     ) -> LLMResponse:
         """Call the LLM for the given tier and return a structured response.
 
-        json_mode=True requests the provider's JSON-object response format
-        (both Gemini and Groq expose this via their OpenAI-compatible API),
-        so callers expecting structured output get it enforced server-side
-        rather than by prompt instruction alone. Still parse defensively —
-        see backend.app.llm.parsing.parse_json_dict — since quota-limited
-        fallbacks (tier demotion, Groq, the degraded stub) may not honor it.
+        In demo mode (Phase 6), replays from a recorded cassette instead of
+        calling Gemini — the Gemini 1,500 RPD limit can never kill a live
+        walkthrough. DEMO_RECORD additionally persists the real response.
+        See backend/app/demo/.
+        """
+        from backend.app.config import settings
 
-        On transient failure: retries with exponential backoff.
-        On exhausted retries: delegates to try_fallback (tier demotion → Groq → stub).
-        If the circuit is open: fast-fails directly to try_fallback.
+        if settings.DEMO_MODE and not settings.DEMO_RECORD:
+            cached = self._complete_cassette(tier, messages)
+            if cached is not None:
+                return cached
+            logger.warning("LLM demo cassette miss (tier=%s) — returning degraded stub", tier)
+            return LLMResponse(
+                text="",
+                tier=tier,
+                model="demo-miss",
+                input_tokens=0,
+                output_tokens=0,
+                latency_ms=0.0,
+                degraded=True,
+                fallback_used="demo_cassette_miss",
+            )
+
+        response = self._complete_impl(
+            tier, messages, config=config, json_mode=json_mode, **opts
+        )
+
+        if settings.DEMO_RECORD:
+            self._cassette_store(tier, messages, response)
+
+        return response
+
+    def _cassette_keys(self, tier: str, messages: list[BaseMessage]) -> tuple[str, str]:
+        from backend.app.demo.cassette import make_key
+
+        serialized = [{"type": getattr(m, "type", ""), "content": m.content} for m in messages]
+        key = make_key({"tier": tier, "messages": serialized})
+        system = next((m.content for m in messages if getattr(m, "type", "") == "system"), "")
+        fallback_key = make_key({"tier": tier, "system": system})
+        return key, fallback_key
+
+    def _complete_cassette(self, tier: str, messages: list[BaseMessage]) -> LLMResponse | None:
+        from backend.app.demo.replay import replay
+
+        key, fallback_key = self._cassette_keys(tier, messages)
+        raw = replay("llm", key, fallback_key)
+        if raw is None:
+            return None
+        return LLMResponse.model_validate(raw)
+
+    def _cassette_store(self, tier: str, messages: list[BaseMessage], response: LLMResponse) -> None:
+        from backend.app.demo.record import record
+
+        key, _ = self._cassette_keys(tier, messages)
+        record("llm", key, response.model_dump(mode="json"))
+
+    def _complete_impl(
+        self,
+        tier: str,
+        messages: list[BaseMessage],
+        *,
+        config: dict[str, Any] | None = None,
+        json_mode: bool = False,
+        **opts: Any,
+    ) -> LLMResponse:
+        """The original live-call path: retries with exponential backoff on
+        transient failure, falls back (tier demotion -> Groq -> stub) on
+        exhausted retries, and fast-fails to fallback if the circuit is open.
         """
         if json_mode:
             opts = {
