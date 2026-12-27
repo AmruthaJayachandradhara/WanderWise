@@ -136,26 +136,21 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
-      - name: Push to Hugging Face Spaces
+      - name: Upload to Hugging Face Spaces
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_SPACE: ${{ secrets.HF_SPACE }}  # e.g. username/wanderwise
+        # Uploads the checked-out files as one commit instead of git-pushing.
+        # A push sends the whole history, and HF rejects it because an earlier
+        # commit contains docs/architecture.png, even if a later one removes it.
+        # --delete '*' removes files from the Space that are no longer uploaded.
         run: |
-          git config --global user.email "ci@wanderwise"
-          git config --global user.name "WanderWise CI"
-          git remote add hf https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE}
-
-          # The Space only needs enough to build the Dockerfile (pyproject.toml,
-          # uv.lock, README.md, backend/, frontend/ — see Dockerfile). docs/
-          # isn't part of that build context, and HF's Space repo enforces Git
-          # LFS for binaries pushed as plain blobs (docs/architecture.png was
-          # getting rejected). Stripping docs/ from the push is simpler than
-          # adopting LFS for one image the Space never uses — this repo's own
-          # GitHub history is untouched; only what reaches the hf remote changes.
-          git checkout -B hf-deploy
-          git rm -r --cached docs > /dev/null
-          git commit -m "deploy: exclude docs/ (not needed for the Space build)" --quiet
-          git push hf hf-deploy:main --force
+          pip install --upgrade "huggingface_hub>=1.0,<3"
+          hf upload "$HF_SPACE" . . \
+            --repo-type=space \
+            --exclude="docs/*" \
+            --exclude="*.db" \
+            --exclude="*.DS_Store" \
+            --delete="*" \
+            --commit-message="deploy: ${GITHUB_SHA}"
