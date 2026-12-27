@@ -41,6 +41,7 @@ class ReingestReport:
     unchanged_chunks: int = 0
     new_chunks: int = 0
     deleted_chunks: int = 0
+    skipped_sources: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
 
     @property
@@ -97,7 +98,12 @@ def refresh_country(
         if collections and collection_name not in collections:
             continue
         if not text:
-            report.errors.append(f"{collection_name}: empty source fetch")
+            report.skipped_sources.append(collection_name)
+            logger.warning(
+                "skip refresh %s/%s: empty source fetch; stored chunks were left unchanged",
+                country_iso,
+                collection_name,
+            )
             continue
         report.collections.append(collection_name)
 

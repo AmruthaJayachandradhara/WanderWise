@@ -100,15 +100,36 @@ class TestRefreshCountry:
         report = refresh_country("JP", collections=["destination_guides"], client=client)
         assert report.collections == ["destination_guides"]
 
-    def test_empty_fetch_recorded_as_error(self, monkeypatch, embed_counter):
+    def test_empty_fetch_is_skipped_without_changing_stored_chunks(
+        self, monkeypatch, embed_counter, caplog
+    ):
         client = QdrantClient(":memory:")
+        _ingest(monkeypatch, client)
+        embed_counter["count"] = 0
+        points_before, _ = client.scroll(
+            collection_name="advisories", limit=100, with_payload=True
+        )
+        stored_before = {
+            point.id: point.payload["last_verified"] for point in points_before
+        }
         monkeypatch.setattr(
             staleness_module,
             "fetch_country_sources",
             lambda iso: ([("advisories", "", "https://x")], None),
         )
         report = refresh_country("JP", collections=["advisories"], client=client)
-        assert report.errors
+
+        points_after, _ = client.scroll(
+            collection_name="advisories", limit=100, with_payload=True
+        )
+        stored_after = {
+            point.id: point.payload["last_verified"] for point in points_after
+        }
+        assert report.skipped_sources == ["advisories"]
+        assert not report.errors
+        assert stored_after == stored_before
+        assert embed_counter["count"] == 0
+        assert "stored chunks were left unchanged" in caplog.text
 
 
 class TestStalenessWarning:

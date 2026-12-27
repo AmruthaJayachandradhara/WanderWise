@@ -39,7 +39,8 @@ def main() -> int:
     args = parser.parse_args()
 
     targets = [args.country.upper()] if args.country else COUNTRIES
-    totals = {"unchanged": 0, "new": 0, "deleted": 0}
+    totals = {"unchanged": 0, "new": 0, "deleted": 0, "skipped": 0}
+    skipped_sources: list[str] = []
     errors: list[str] = []
 
     for iso in targets:
@@ -47,18 +48,23 @@ def main() -> int:
         totals["unchanged"] += report.unchanged_chunks
         totals["new"] += report.new_chunks
         totals["deleted"] += report.deleted_chunks
+        totals["skipped"] += len(report.skipped_sources)
+        skipped_sources.extend(f"{iso}: {source}" for source in report.skipped_sources)
         errors.extend(f"{iso}: {e}" for e in report.errors)
 
     logger.info(
-        "Reingest complete (%s over %d countr%s): %d unchanged, %d re-ingested, %d deleted, %d error(s)",
+        "Reingest complete (%s over %d countr%s): %d unchanged, %d re-ingested, %d deleted, %d skipped, %d error(s)",
         "+".join(args.collections),
         len(targets),
         "y" if len(targets) == 1 else "ies",
         totals["unchanged"],
         totals["new"],
         totals["deleted"],
+        totals["skipped"],
         len(errors),
     )
+    for source in skipped_sources:
+        logger.warning("  %s: source unavailable; skipped", source)
     for e in errors:
         logger.error("  %s", e)
     return 1 if errors else 0
